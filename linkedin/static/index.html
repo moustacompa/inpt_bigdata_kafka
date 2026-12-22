@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tri des offres LinkedIn</title>
+<link rel="icon" href="data:,">
+<style>
+:root {
+  color-scheme: light;
+  --fond: #e9edf2; --plan: #ffffff; --encre: #16202e; --encre-2: #536074; --trait: #c3ccd8;
+  --action: #16202e; --sur-action: #ffffff; --erreur: #b3261e; --ok: #1b6e3c;
+  --data: #257de0; --dev: #f47230; --secu: #00b894; --cloud: #f2a600; --autre: #8a8f98;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --fond: #18202b; --plan: #222c39; --encre: #e8edf4; --encre-2: #a3b0c2; --trait: #3c495a;
+    --action: #e8edf4; --sur-action: #18202b; --erreur: #ff9d94; --ok: #7ed6a0;
+    --data: #338ced; --dev: #e76624; --secu: #00a888; --cloud: #d28e05; --autre: #8a8f98;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--fond); color: var(--encre); font: 16px/1.5 Bahnschrift, "DIN Alternate", "Roboto Condensed", system-ui, sans-serif; }
+[hidden] { display: none !important; }
+main { max-width: 1500px; margin: 0 auto; padding: 28px 28px 56px; }
+h1 { font-size: 34px; line-height: 1.1; font-weight: 600; margin: 0; }
+h2 { font-size: 20px; font-weight: 600; margin: 0; }
+p { margin: 0; }
+a { color: inherit; text-underline-offset: 3px; }
+:focus-visible { outline: 3px solid var(--data); outline-offset: 2px; }
+
+.entete { display: flex; flex-wrap: wrap; gap: 8px 32px; align-items: baseline; justify-content: space-between; margin-bottom: 24px; }
+
+.reglages { background: var(--plan); border-radius: 6px; padding: 24px; display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 24px 40px; }
+label, .aide { display: block; }
+label { font-weight: 600; }
+.aide { color: var(--encre-2); font-size: 14px; max-width: 70ch; }
+textarea, input[type=number] { font: inherit; color: inherit; background: var(--fond); border: 1px solid var(--trait); border-radius: 4px; }
+textarea { width: 100%; min-height: 158px; margin-top: 10px; padding: 10px 12px; font-size: 15px; line-height: 1.6; resize: vertical; white-space: pre; overflow-x: auto; }
+textarea[aria-invalid=true] { border-color: var(--erreur); }
+input[type=number] { width: 84px; padding: 6px 8px; }
+input[type=checkbox] { width: 18px; height: 18px; margin: 0; accent-color: var(--data); }
+.options { display: flex; flex-wrap: wrap; gap: 12px 28px; margin: 14px 0 18px; }
+.options label { display: flex; align-items: center; gap: 8px; font-weight: 400; }
+.boutons { display: flex; flex-wrap: wrap; gap: 10px; }
+button { font: inherit; font-weight: 600; padding: 9px 16px; border-radius: 4px; border: 1px solid var(--action); background: transparent; color: var(--encre); cursor: pointer; }
+button.principal { background: var(--action); color: var(--sur-action); }
+button.lien { border-color: transparent; padding-inline: 4px; font-weight: 400; text-decoration: underline; text-underline-offset: 3px; }
+button:disabled { opacity: .45; cursor: not-allowed; }
+.retour { margin-top: 12px; min-height: 24px; white-space: pre-line; }
+.retour.erreur, .alerte, #suivi .alerte { color: var(--erreur); }
+.retour.ok { color: var(--ok); }
+
+#suivi { list-style: none; margin: 12px 0 0; padding: 0; }
+#suivi li { padding: 10px 0; border-top: 1px solid var(--trait); display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 16px; }
+#suivi a { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#suivi small { grid-column: 1 / -1; font-size: 14px; color: var(--encre-2); overflow-wrap: anywhere; }
+
+/* Les casiers de tri : une colonne par domaine */
+.casiers { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin-top: 32px; align-items: start; }
+.casier { --teinte: var(--autre); }
+.casier header { background: var(--plan); border-top: 10px solid var(--teinte); padding: 12px 16px; display: flex; justify-content: space-between; align-items: baseline; }
+.casier header b { font-size: 34px; line-height: 1; font-weight: 600; font-variant-numeric: tabular-nums; }
+.casier ul { list-style: none; margin: 0; padding: 0; }
+.casier li { background: var(--plan); margin-top: 3px; padding: 11px 16px; overflow-wrap: anywhere; }
+.casier li small { display: block; color: var(--encre-2); font-size: 14px; }
+.casier .vide { padding: 14px 16px; color: var(--encre-2); }
+.casier li.nouvelle { animation: depot .5s ease-out; }
+@keyframes depot { from { transform: translateY(-14px); opacity: 0; } }
+#hors { margin-top: 28px; }
+#hors .casier ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 0 3px; }
+@media (prefers-reduced-motion: reduce) { .casier li.nouvelle { animation: none; } }
+@media (max-width: 1000px) { .reglages { grid-template-columns: minmax(0, 1fr); } .casiers { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 560px) { main { padding: 20px 14px 40px; } .casiers { grid-template-columns: minmax(0, 1fr); } .reglages { padding: 16px; } }
+</style>
+</head>
+<body>
+<main>
+  <div class="entete">
+    <h1>Tri des offres LinkedIn</h1>
+    <a href="http://localhost:5601/app/dashboards#/view/offres-emploi" target="_blank" rel="noopener">Ouvrir le tableau de bord Kibana</a>
+  </div>
+
+  <section class="reglages">
+    <form id="formulaire">
+      <label for="pages">Pages LinkedIn à lire</label>
+      <span class="aide" id="aide-pages">Une adresse par ligne : recherche d'offres, page d'entreprise ou offre seule. Copiez-la depuis votre navigateur.</span>
+      <textarea id="pages" spellcheck="false" wrap="off" aria-describedby="aide-pages retour"></textarea>
+      <div class="options">
+        <label>Relire toutes les <input type="number" id="intervalle" min="5" max="1440" required> min</label>
+        <label>Au plus <input type="number" id="maximum" min="1" max="50" required> offres par page</label>
+        <label><input type="checkbox" id="descriptions"> Lire aussi les descriptions (plus précis, mais LinkedIn bloque plus vite)</label>
+      </div>
+      <div class="boutons">
+        <button class="principal" type="submit">Enregistrer la liste</button>
+        <button type="button" id="marche" disabled>Démarrer la lecture</button>
+        <button type="button" class="lien" id="exemples">Ajouter des exemples</button>
+      </div>
+      <p class="retour" id="retour" role="status"></p>
+    </form>
+
+    <div>
+      <h2>Lecture</h2>
+      <p id="situation" class="aide"></p>
+      <p id="alerte" class="alerte" hidden></p>
+      <ul id="suivi"></ul>
+    </div>
+  </section>
+
+  <section class="casiers" id="casiers" aria-label="Offres classées par domaine"></section>
+  <section id="hors" aria-label="Offres hors des quatre domaines" hidden></section>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const DOMAINES = { "Data": "data", "Développement": "dev", "Sécurité": "secu", "Cloud": "cloud", "Autre": "autre" };
+const TYPES = { recherche: "Recherche", liste: "Liste d'offres", entreprise: "Entreprise", offre: "Offre seule" };
+const EXEMPLES = [
+  "https://www.linkedin.com/jobs/search/?keywords=data%20engineer&location=Morocco",
+  "https://www.linkedin.com/jobs/search/?keywords=cybersecurity&location=Morocco",
+  "https://www.linkedin.com/jobs/search/?keywords=devops&location=Morocco",
+  "https://www.linkedin.com/company/mindera-world",
+];
+let actif = false, modifie = false, connues = null;
+
+function noeud(balise, texte, classe) {
+  const n = document.createElement(balise);
+  if (texte != null) n.textContent = texte;   // jamais innerHTML : ces textes viennent de LinkedIn
+  if (classe) n.className = classe;
+  return n;
+}
+function lien(texte, url) {
+  const a = noeud("a", texte);
+  a.href = url; a.target = "_blank"; a.rel = "noopener noreferrer";
+  return a;
+}
+const heure = s => new Date(s * 1000).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+const pluriel = (n, mot) => `${n} ${mot}${n > 1 ? "s" : ""}`;
+
+async function appel(url, options) {
+  let r;
+  try { r = await fetch(url, options); }
+  catch { throw new Error("Le service ne répond pas. Vérifiez avec : docker compose ps"); }
+  const corps = await r.json().catch(() => ({}));
+  if (r.ok) return corps;
+  const d = corps.detail;
+  if (d?.lignes) throw new Error(d.lignes.map(l => `Ligne ${l.ligne} : ${l.message}.`).join("\n"));
+  throw new Error(typeof d === "string" ? d : "Valeurs refusées. Vérifiez les nombres saisis et la liste (50 pages au plus).");
+}
+function retour(message, erreur) {
+  $("retour").textContent = message;
+  $("retour").className = "retour " + (erreur ? "erreur" : "ok");
+  $("pages").setAttribute("aria-invalid", !!erreur);
+}
+
+function remplir(e) {
+  $("pages").value = e.pages.map(p => p.url).join("\n");
+  $("intervalle").value = e.intervalle_minutes;
+  $("maximum").value = e.max_offres;
+  $("descriptions").checked = e.lire_descriptions;
+  modifie = false;
+}
+function afficherEtat(e) {
+  actif = e.actif;
+  $("marche").textContent = actif ? "Arrêter la lecture" : "Démarrer la lecture";
+  $("marche").disabled = !e.pages.length;
+  $("situation").textContent = !e.pages.length ? "Aucune page enregistrée."
+    : !actif ? "À l'arrêt."
+    : e.en_cours ? "Lecture en cours."
+    : e.prochain ? `Prochaine lecture à ${heure(e.prochain)}.` : "Démarrage.";
+  $("alerte").hidden = !e.message;
+  $("alerte").textContent = e.message || "";
+  $("suivi").replaceChildren(...e.pages.map(p => {
+    const li = noeud("li");
+    const bilan = p.lecture ? "Lecture…" : p.lue_le ? `${pluriel(p.envoyees, "nouvelle")} sur ${p.trouvees}` : "Pas encore lue";
+    li.append(lien(p.nom, p.url), noeud("span", bilan),
+      noeud("small", TYPES[p.type] + (p.lue_le && !p.lecture ? `, lue à ${heure(p.lue_le)}` : "")));
+    if (p.erreur) li.append(noeud("small", p.erreur, "alerte"));
+    return li;
+  }));
+}
+
+function casier(domaine, contenu) {
+  const c = noeud("div", null, "casier");
+  c.style.setProperty("--teinte", `var(--${DOMAINES[domaine]})`);
+  const tete = noeud("header");
+  tete.append(noeud("h2", domaine === "Autre" ? "Hors des quatre domaines" : domaine), noeud("b", contenu?.total ?? 0));
+  c.append(tete);
+  if (!contenu) { c.append(noeud("p", "Aucune offre pour l'instant.", "vide")); return c; }
+  const ul = noeud("ul");
+  for (const o of contenu.offres) {
+    const li = noeud("li", null, connues && !connues.has(o.id) ? "nouvelle" : "");
+    li.append(o.url ? lien(o.titre, o.url) : noeud("span", o.titre));
+    li.append(noeud("small", o.source === "fichier" ? "Fichier texte" : [o.entreprise, o.lieu].filter(Boolean).join(", ")));
+    if (o.confiance != null) li.append(noeud("small", `Confiance du modèle : ${Math.round(o.confiance * 100)} %`));
+    ul.append(li);
+  }
+  c.append(ul);
+  return c;
+}
+let derniereReponse = "";
+async function afficherOffres() {
+  const offres = await appel("/api/offres");
+  const brut = JSON.stringify(offres);
+  if (brut === derniereReponse) return;  // évite de déplacer le focus pour rien
+  derniereReponse = brut;
+  $("casiers").replaceChildren(...Object.keys(DOMAINES).filter(d => d !== "Autre").map(d => casier(d, offres[d])));
+  $("hors").hidden = !offres["Autre"];
+  $("hors").replaceChildren(...(offres["Autre"] ? [casier("Autre", offres["Autre"])] : []));
+  connues = new Set(Object.values(offres).flatMap(c => c.offres.map(o => o.id)));
+}
+
+async function enregistrer() {
+  const e = await appel("/api/config", {
+    method: "PUT", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      pages: $("pages").value.split("\n"), intervalle_minutes: +$("intervalle").value,
+      max_offres: +$("maximum").value, lire_descriptions: $("descriptions").checked,
+    }),
+  });
+  remplir(e); afficherEtat(e);
+  return e;
+}
+$("formulaire").addEventListener("input", () => { modifie = true; $("marche").disabled = false; });
+$("formulaire").addEventListener("submit", async ev => {
+  ev.preventDefault();
+  try { const e = await enregistrer(); retour(`Liste enregistrée : ${pluriel(e.pages.length, "page")}.`); }
+  catch (err) { retour(err.message, true); }
+});
+$("marche").addEventListener("click", async () => {
+  try {
+    if (!actif && modifie) {
+      if (!$("formulaire").reportValidity()) return;
+      await enregistrer();
+    }
+    afficherEtat(await appel(actif ? "/api/arreter" : "/api/demarrer", { method: "POST" }));
+    retour(actif ? "Lecture démarrée." : "Lecture arrêtée.");
+  } catch (err) { retour(err.message, true); }
+});
+$("exemples").addEventListener("click", () => {
+  const lignes = $("pages").value.split("\n").filter(l => l.trim());
+  $("pages").value = [...new Set([...lignes, ...EXEMPLES])].join("\n");
+  modifie = true; $("marche").disabled = false;
+  retour("Exemples ajoutés. Enregistrez la liste pour les garder.");
+});
+
+async function actualiser() {
+  try { afficherEtat(await appel("/api/etat")); await afficherOffres(); }
+  catch (err) { $("alerte").hidden = false; $("alerte").textContent = err.message; }
+  setTimeout(actualiser, 3000);
+}
+appel("/api/etat").then(remplir).catch(() => {}).finally(actualiser);
+</script>
+</body>
+</html>

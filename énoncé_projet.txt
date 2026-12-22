@@ -1,0 +1,23 @@
+Mini Projet Big data 
+
+Dans ce projet, vous travaillez sur la classification d’offres d’emploi : classifier chaque offre selon son domaine : Data, Développement, Sécurité ou Cloud. 
+Le temps alloué est limité. L’objectif principal est de comprendre l’intégration entre Kafka et Spark Streaming.
+
+Level 1 : 
+Producer :
+Lit un fichier texte ligne par ligne et envoie chaque ligne dans un topic Kafka.
+
+Kafka :
+Stocke les messages dans un topic.
+Spark Structured Streaming :  Lit les messages depuis Kafka en temps réel, applique un modèle de classification, puis affiche le résultat.  Le modèle dans cette étape est simple et basé sur les mots clefs
+Level 2 :
+Utilisez Spark /Mllib pour la classification des messages
+
+Level 3 : 
+Ajoutez des visualisations de préférence avec Elastic Search /kibana
+
+Level 4 : 
+Lire en temps réel d’un réseau social 
+
+Level 5 : 
+Enregistrez une capsule video et la déposer sur moodle

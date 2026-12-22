@@ -1,0 +1,135 @@
+"""Niveau 3 : prépare l'index Elasticsearch (`index`) et le tableau de bord Kibana (`dashboard`)."""
+import json
+import os
+import sys
+
+import requests
+
+INDEX = os.environ["ES_INDEX"]
+COULEURS = {"Data": "#257de0", "Développement": "#f47230", "Sécurité": "#00b894", "Cloud": "#f2a600", "Autre": "#8a8f98"}
+
+
+def creer_index():
+    url = f"{os.environ['ES_URL']}/{INDEX}"
+    if requests.head(url, timeout=30).status_code == 200:
+        print(f"L'index {INDEX} existe déjà.")
+        return
+    kw, texte = {"type": "keyword"}, {"type": "text"}
+    champs = {nom: kw for nom in ("id", "source", "entreprise", "lieu", "url", "page", "domaine",
+                                  "domaine_mots_cles", "domaine_ml", "mots_trouves")}
+    champs |= {
+        "titre": {"type": "text", "fields": {"keyword": {"type": "keyword", "ignore_above": 256}}},
+        "texte": texte, "confiance": {"type": "float"}, "accord": {"type": "boolean"},
+        "recu_le": {"type": "date"}, "date_publication": {"type": "date", "ignore_malformed": True},
+    }
+    r = requests.put(url, timeout=30, json={
+        "settings": {"number_of_shards": 1, "number_of_replicas": 0, "refresh_interval": "2s"},
+        "mappings": {"properties": champs},
+    })
+    r.raise_for_status()
+    print(f"Index {INDEX} créé.")
+
+
+LIBELLES = {"domaine": "Domaine", "domaine_mots_cles": "Mots-clés", "domaine_ml": "MLlib",
+            "mots_trouves": "Mot-clé", "entreprise": "Entreprise"}
+
+
+def terms(ident, champ, schema, taille=10):
+    return {"id": ident, "enabled": True, "type": "terms", "schema": schema, "params": {
+        "field": champ, "customLabel": LIBELLES[champ], "size": taille, "order": "desc", "orderBy": "1"}}
+
+
+COMPTE = {"id": "1", "enabled": True, "type": "count", "schema": "metric", "params": {"customLabel": "Offres"}}
+
+
+def barres(type_vis, horizontal, legende=True):
+    cote_cat, cote_val = ("left", "bottom") if horizontal else ("bottom", "left")
+    return {
+        "type": type_vis, "addTooltip": True, "addLegend": legende, "legendPosition": "right", "grid": {"categoryLines": False},
+        "categoryAxes": [{"id": "CategoryAxis-1", "type": "category", "position": cote_cat, "show": True,
+                          "scale": {"type": "linear"}, "labels": {"show": True, "truncate": 200, "rotate": 0}, "title": {}, "style": {}}],
+        "valueAxes": [{"id": "ValueAxis-1", "name": "Axe", "type": "value", "position": cote_val, "show": True,
+                       "scale": {"type": "linear", "mode": "normal"}, "labels": {"show": True, "rotate": 0, "filter": True, "truncate": 100},
+                       "title": {"text": "Offres"}, "style": {}}],
+        "seriesParams": [{"show": True, "type": "histogram", "mode": "stacked", "data": {"id": "1", "label": "Offres"},
+                          "valueAxis": "ValueAxis-1", "drawLinesBetweenPoints": True, "showCircles": True}],
+    }
+
+
+def visualisations():
+    par_date = {"id": "2", "enabled": True, "type": "date_histogram", "schema": "segment",
+                "params": {"field": "recu_le", "interval": "auto", "min_doc_count": 1, "customLabel": "Reçues le"}}
+    return {
+        "total": ("Offres classées", "metric", {
+            "type": "metric", "addTooltip": True, "addLegend": False,
+            "metric": {"metricColorMode": "None", "colorSchema": "Green to Red", "colorsRange": [{"from": 0, "to": 1000000}],
+                       "labels": {"show": True}, "style": {"fontSize": 48, "bgColor": False, "labelColor": False, "subText": ""}},
+        }, [COMPTE]),
+        "domaines": ("Répartition par domaine", "pie", {
+            "type": "pie", "addTooltip": True, "legendDisplay": "show", "legendPosition": "right", "isDonut": True,
+            "labels": {"show": True, "values": True, "valuesFormat": "percent", "last_level": True, "truncate": 100},
+        }, [COMPTE, terms("2", "domaine", "segment")]),
+        "temps": ("Arrivée des offres dans le temps", "histogram", barres("histogram", False),
+                  [COMPTE, par_date, terms("3", "domaine", "group")]),
+        "mots": ("Mots-clés les plus fréquents", "horizontal_bar", barres("histogram", True, legende=False),
+                 [COMPTE, terms("2", "mots_trouves", "segment", 15)]),
+        "entreprises": ("Entreprises qui recrutent, par domaine", "horizontal_bar", barres("histogram", True),
+                        [COMPTE, terms("2", "entreprise", "segment", 12), terms("3", "domaine", "group")]),
+        "accord": ("Accord entre mots-clés et MLlib", "table", {
+            "perPage": 10, "showPartialRows": False, "showMetricsAtAllLevels": False, "showTotal": False, "percentageCol": "",
+        }, [COMPTE, terms("2", "domaine_mots_cles", "bucket"), terms("3", "domaine_ml", "bucket")]),
+    }
+
+
+def objets():
+    ref_index = {"id": INDEX, "type": "index-pattern"}
+    source = json.dumps({"query": {"query": "", "language": "kuery"}, "filter": [],
+                         "indexRefName": "kibanaSavedObjectMeta.searchSourceJSON.index"})
+    ref_source = [{**ref_index, "name": "kibanaSavedObjectMeta.searchSourceJSON.index"}]
+    yield {"id": INDEX, "type": "index-pattern", "references": [],
+           "attributes": {"title": INDEX, "name": "Offres classées", "timeFieldName": "recu_le"}}
+
+    for ident, (titre, type_vis, params, aggs) in visualisations().items():
+        yield {"id": f"offres-{ident}", "type": "visualization", "references": ref_source, "attributes": {
+            "title": titre, "description": "", "version": 1,
+            "visState": json.dumps({"title": titre, "type": type_vis, "aggs": aggs, "params": params}),
+            "uiStateJSON": json.dumps({"vis": {"colors": COULEURS}}),
+            "kibanaSavedObjectMeta": {"searchSourceJSON": source},
+        }}
+
+    yield {"id": "offres-liste", "type": "search", "references": ref_source, "attributes": {
+        "title": "Dernières offres", "description": "", "sort": [["recu_le", "desc"]],
+        "columns": ["titre", "entreprise", "lieu", "domaine", "domaine_mots_cles", "confiance", "source"],
+        "kibanaSavedObjectMeta": {"searchSourceJSON": source},
+    }}
+
+    disposition = [  # id, type, x, y, largeur, hauteur
+        ("total", "visualization", 0, 0, 10, 12), ("domaines", "visualization", 10, 0, 16, 12),
+        ("temps", "visualization", 26, 0, 22, 12), ("mots", "visualization", 0, 12, 16, 16),
+        ("entreprises", "visualization", 16, 12, 18, 16), ("accord", "visualization", 34, 12, 14, 16),
+        ("liste", "search", 0, 28, 48, 18),
+    ]
+    panneaux = [{"panelIndex": i, "type": t, "panelRefName": f"panel_{i}", "embeddableConfig": {},
+                 "gridData": {"i": i, "x": x, "y": y, "w": w, "h": h}} for i, t, x, y, w, h in disposition]
+    yield {"id": "offres-emploi", "type": "dashboard",
+           "references": [{"name": f"{i}:panel_{i}", "type": t, "id": f"offres-{i}"} for i, t, *_ in disposition],
+           "attributes": {
+               "title": "Offres d'emploi par domaine", "description": "Kafka, Spark Streaming et MLlib", "version": 1,
+               "panelsJSON": json.dumps(panneaux), "optionsJSON": json.dumps({"useMargins": True, "hidePanelTitles": False}),
+               "timeRestore": True, "timeFrom": "now-24h", "timeTo": "now", "refreshInterval": {"pause": False, "value": 10000},
+               "kibanaSavedObjectMeta": {"searchSourceJSON": json.dumps({"query": {"query": "", "language": "kuery"}, "filter": []})},
+           }}
+
+
+def creer_tableau_de_bord():
+    ndjson = "\n".join(json.dumps(o) for o in objets())
+    r = requests.post(f"{os.environ['KIBANA_URL']}/api/saved_objects/_import", params={"overwrite": "true"},
+                      headers={"kbn-xsrf": "true"}, files={"file": ("objets.ndjson", ndjson)}, timeout=120)
+    r.raise_for_status()
+    resultat = r.json()
+    if not resultat["success"]:
+        sys.exit(f"Import Kibana incomplet : {json.dumps(resultat, ensure_ascii=False)}")
+    print(f"{resultat['successCount']} objets importés dans Kibana.")
+
+
+{"index": creer_index, "dashboard": creer_tableau_de_bord}[sys.argv[1]]()

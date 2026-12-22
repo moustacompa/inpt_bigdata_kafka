@@ -1,0 +1,137 @@
+name: offres-emploi
+
+services:
+  kafka:
+    image: apache/kafka:3.9.1
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+      KAFKA_HEAP_OPTS: -Xms256m -Xmx512m
+    volumes:
+      - kafka-data:/var/lib/kafka/data
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --list"]
+      interval: 10s
+      timeout: 10s
+      retries: 12
+
+  # Crée le topic avant le démarrage de Spark, puis s'arrête.
+  kafka-init:
+    image: apache/kafka:3.9.1
+    depends_on:
+      kafka: { condition: service_healthy }
+    command: >
+      /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092
+      --create --if-not-exists --topic ${KAFKA_TOPIC} --partitions 3 --replication-factor 1
+
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:${STACK_VERSION}
+    environment:
+      discovery.type: single-node
+      xpack.security.enabled: "false" # démo locale : ports liés à 127.0.0.1
+      ES_JAVA_OPTS: -Xms768m -Xmx768m
+    ports: ["127.0.0.1:9200:9200"]
+    volumes:
+      - es-data:/usr/share/elasticsearch/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs 'localhost:9200/_cluster/health?wait_for_status=yellow&timeout=5s'"]
+      interval: 10s
+      timeout: 10s
+      retries: 24
+
+  kibana:
+    image: docker.elastic.co/kibana/kibana:${STACK_VERSION}
+    depends_on:
+      elasticsearch: { condition: service_healthy }
+    environment:
+      ELASTICSEARCH_HOSTS: http://elasticsearch:9200
+      I18N_LOCALE: fr-FR
+      TELEMETRY_ENABLED: "false"
+      XPACK_SECURITY_SHOWINSECURECLUSTERWARNING: "false"
+    ports: ["127.0.0.1:5601:5601"]
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs localhost:5601/api/status | grep -q '\"level\":\"available\"'"]
+      interval: 10s
+      timeout: 10s
+      retries: 30
+
+  # Crée l'index Elasticsearch puis le tableau de bord Kibana, puis s'arrête.
+  es-init:
+    build: ./kibana
+    depends_on:
+      elasticsearch: { condition: service_healthy }
+    environment: &init-env
+      ES_URL: http://elasticsearch:9200
+      KIBANA_URL: http://kibana:5601
+      ES_INDEX: ${ES_INDEX}
+    command: ["python", "setup.py", "index"]
+
+  kibana-init:
+    build: ./kibana
+    depends_on:
+      kibana: { condition: service_healthy }
+      es-init: { condition: service_completed_successfully }
+    environment: *init-env
+    command: ["python", "setup.py", "dashboard"]
+
+  spark:
+    build: ./spark
+    depends_on:
+      kafka-init: { condition: service_completed_successfully }
+      es-init: { condition: service_completed_successfully }
+    environment:
+      KAFKA_BOOTSTRAP: kafka:9092
+      KAFKA_TOPIC: ${KAFKA_TOPIC}
+      ES_HOST: elasticsearch
+      ES_INDEX: ${ES_INDEX}
+      CLASSIFIER: ${CLASSIFIER}
+    ports: ["127.0.0.1:4040:4040"]
+    volumes:
+      - spark-checkpoints:/checkpoints
+      - ./data:/data:ro
+    restart: on-failure
+
+  # Niveau 1 : lit data/offres.txt ligne par ligne. Lancement à la demande :
+  #   docker compose run --rm producer
+  producer:
+    build: ./producer
+    profiles: ["tools"]
+    depends_on:
+      kafka-init: { condition: service_completed_successfully }
+    environment:
+      KAFKA_BOOTSTRAP: kafka:9092
+      KAFKA_TOPIC: ${KAFKA_TOPIC}
+      DELAY_SECONDS: ${PRODUCER_DELAY_SECONDS}
+    volumes:
+      - ./data:/data:ro
+
+  # Niveau 4 : interface web + scraper LinkedIn
+  linkedin:
+    build: ./linkedin
+    depends_on:
+      kafka-init: { condition: service_completed_successfully }
+      es-init: { condition: service_completed_successfully }
+    environment:
+      KAFKA_BOOTSTRAP: kafka:9092
+      KAFKA_TOPIC: ${KAFKA_TOPIC}
+      ES_URL: http://elasticsearch:9200
+      ES_INDEX: ${ES_INDEX}
+    ports: ["127.0.0.1:8000:8000"]
+    volumes:
+      - linkedin-state:/state
+    restart: unless-stopped
+
+volumes:
+  kafka-data:
+  es-data:
+  spark-checkpoints:
+  linkedin-state:

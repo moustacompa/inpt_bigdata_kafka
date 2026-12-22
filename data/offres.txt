@@ -1,0 +1,52 @@
+Assistante de direction bilingue pour un cabinet d'avocats
+Data analyst junior, SQL et Excel avancé, suivi des performances commerciales
+Stage PFE : détection de fraude par apprentissage automatique sur des transactions bancaires
+Administrateur systèmes Linux, virtualisation VMware et sauvegardes
+Machine Learning Engineer to deploy recommendation models with PyTorch and MLflow
+Une banque de la place recherche un data scientist pour ses modèles de scoring crédit en Python
+Intégrateur web HTML CSS JavaScript, pages responsives et accessibilité
+Cybersecurity consultant to run risk assessments and awareness campaigns against phishing
+Commercial terrain secteur pharmaceutique, permis B exigé
+GRC analyst, NIST framework, security policies and compliance
+Ingénieur production : supervision, haute disponibilité et plan de reprise
+Nous cherchons un développeur mobile Flutter pour lancer notre application de livraison
+Développeur PHP Symfony, maintenance d'une plateforme de commerce en ligne
+Expert en cryptographie et gestion de certificats PKI
+Data Engineer confirmé pour industrialiser nos flux Spark et Kafka vers un entrepôt Snowflake, Casablanca
+IAM specialist, CyberArk and privileged access management
+Chargé d'études statistiques : enquêtes, sondages et prévisions de vente
+Analyste SOC niveau 2, traitement des alertes SIEM en horaires décalés
+Administrateur Kubernetes et OpenShift dans une équipe d'exploitation
+Ingénieur réseau et sécurité : Fortinet, Palo Alto, VPN et filtrage
+Développeur Java Spring Boot pour une application de gestion de crédits, Rabat
+Site Reliability Engineer, on-call rotation, Prometheus and Grafana observability
+Incident responder with forensics and malware reverse engineering experience
+Cloud Architect AWS, landing zone and migration of legacy workloads
+Nous recrutons un RSSI pour piloter la conformité ISO 27001
+Analytics Engineer (dbt, BigQuery) au sein d'une startup e-commerce
+NLP researcher working on Arabic dialects and large language models
+Ingénieur logiciel embarqué C++ dans le secteur automobile à Kénitra
+Application security engineer, OWASP Top 10, secure code review
+Stagiaire développement Laravel et Vue.js, création d'un portail client
+Full stack developer Node.js and Angular, REST APIs and MongoDB
+Pentester web et mobile, certification OSCP appréciée
+Chef cuisinier pour un restaurant gastronomique à Marrakech
+Consultant migration vers le cloud Azure pour le secteur public
+Stage cyberdéfense : règles de détection et threat hunting sous Splunk
+Tech lead .NET pour encadrer une équipe de cinq développeurs C#
+Ingénieur DevOps pour automatiser les déploiements avec Terraform et GitLab CI
+Senior BI Consultant, modélisation en étoile, SSIS, SSAS et rapports Tableau
+Consultant technique Odoo : développement de modules spécifiques
+Ingénieur Hadoop : administration des jobs Hive et optimisation des traitements batch
+Human resources manager for a textile factory in Tangier
+Frontend Developer with React and TypeScript to rebuild our booking website
+Azure engineer to manage virtual networks, storage and AKS clusters
+Backend engineer, Python and Django, clean code and unit testing
+Auditeur technique : recherche de vulnérabilités et rapports de remédiation
+Platform engineer building internal tooling on GCP with Helm and ArgoCD
+FinOps engineer, reduce AWS spending and automate tagging
+Software Engineer - design and ship new features for our payment product in Kotlin
+Infrastructure engineer, serverless Lambda and CloudFormation templates
+Responsable qualité et gouvernance des données pour un groupe d'assurance
+DevOps intern: Docker images, Jenkins pipelines and Ansible playbooks
+Reporting Analyst - build Power BI dashboards for the finance department and automate monthly KPIs
