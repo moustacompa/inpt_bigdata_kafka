@@ -10,14 +10,14 @@
   color-scheme: light;
   --fond: #e9edf2; --plan: #ffffff; --encre: #16202e; --encre-2: #536074; --trait: #c3ccd8;
   --action: #16202e; --sur-action: #ffffff; --erreur: #b3261e; --ok: #1b6e3c;
-  --data: #257de0; --dev: #f47230; --secu: #00b894; --cloud: #f2a600; --autre: #8a8f98;
+  --data: #257de0; --dev: #f47230; --secu: #00b894; --cloud: #f2a600; --autre: #8a8f98; --depassee: #fde8e6;
 }
 @media (prefers-color-scheme: dark) {
   :root {
     color-scheme: dark;
     --fond: #18202b; --plan: #222c39; --encre: #e8edf4; --encre-2: #a3b0c2; --trait: #3c495a;
     --action: #e8edf4; --sur-action: #18202b; --erreur: #ff9d94; --ok: #7ed6a0;
-    --data: #338ced; --dev: #e76624; --secu: #00a888; --cloud: #d28e05; --autre: #8a8f98;
+    --data: #338ced; --dev: #e76624; --secu: #00a888; --cloud: #d28e05; --autre: #8a8f98; --depassee: #46292d;
   }
 }
 * { box-sizing: border-box; }
@@ -52,6 +52,13 @@ button:disabled { opacity: .45; cursor: not-allowed; }
 .retour.erreur, .alerte, #suivi .alerte { color: var(--erreur); }
 .retour.ok { color: var(--ok); }
 
+.compteur { margin: 12px 0 4px; padding: 12px 16px; background: var(--fond); border-radius: 4px; display: flex; gap: 16px; align-items: center; }
+.compteur b { font-size: 34px; line-height: 1; font-weight: 600; font-variant-numeric: tabular-nums; }
+button.danger { border-color: var(--erreur); color: var(--erreur); }
+dialog { background: var(--plan); color: var(--encre); border: 1px solid var(--trait); border-radius: 6px; padding: 24px; max-width: 480px; }
+dialog::backdrop { background: rgb(10 16 26 / .55); }
+dialog p { margin: 10px 0 20px; }
+.outils { display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center; }
 #suivi { list-style: none; margin: 12px 0 0; padding: 0; }
 #suivi li { padding: 10px 0; border-top: 1px solid var(--trait); display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 16px; }
 #suivi a { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -65,6 +72,12 @@ button:disabled { opacity: .45; cursor: not-allowed; }
 .casier ul { list-style: none; margin: 0; padding: 0; }
 .casier li { background: var(--plan); margin-top: 3px; padding: 11px 16px; overflow-wrap: anywhere; }
 .casier li small { display: block; color: var(--encre-2); font-size: 14px; }
+.casier li.depassee { background: var(--depassee); }
+.casier li.depassee strong { display: block; font-size: 14px; color: var(--erreur); }
+.casier dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 1px 12px; margin: 7px 0 5px; font-size: 14px; }
+.casier dt { color: var(--encre-2); }
+.casier dd { margin: 0; }
+.casier dd.absent { color: var(--encre-2); }
 .casier .vide { padding: 14px 16px; color: var(--encre-2); }
 .casier li.nouvelle { animation: depot .5s ease-out; }
 @keyframes depot { from { transform: translateY(-14px); opacity: 0; } }
@@ -79,18 +92,21 @@ button:disabled { opacity: .45; cursor: not-allowed; }
 <main>
   <div class="entete">
     <h1>Tri des offres LinkedIn</h1>
-    <a href="http://localhost:5601/app/dashboards#/view/offres-emploi" target="_blank" rel="noopener">Ouvrir le tableau de bord Kibana</a>
+    <div class="outils">
+      <a href="http://localhost:5601/app/dashboards#/view/offres-emploi" target="_blank" rel="noopener">Ouvrir le tableau de bord Kibana</a>
+      <button type="button" class="danger" id="vider">Vider la base</button>
+    </div>
   </div>
 
   <section class="reglages">
     <form id="formulaire">
       <label for="pages">Pages LinkedIn à lire</label>
-      <span class="aide" id="aide-pages">Une adresse par ligne : recherche d'offres, page d'entreprise ou offre seule. Copiez-la depuis votre navigateur.</span>
+      <span class="aide" id="aide-pages">Une adresse par ligne : page d'entreprise ou d'école (ses posts et toutes ses offres), ou recherche d'offres.</span>
       <textarea id="pages" spellcheck="false" wrap="off" aria-describedby="aide-pages retour"></textarea>
       <div class="options">
         <label>Relire toutes les <input type="number" id="intervalle" min="5" max="1440" required> min</label>
-        <label>Au plus <input type="number" id="maximum" min="1" max="50" required> offres par page</label>
-        <label><input type="checkbox" id="descriptions"> Lire aussi les descriptions (plus précis, mais LinkedIn bloque plus vite)</label>
+        <label>Au plus <input type="number" id="maximum" min="1" max="50" required> offres par recherche</label>
+        <label><input type="checkbox" id="completer"> Compléter les offres (contrat, date limite…), 10 par lecture</label>
       </div>
       <div class="boutons">
         <button class="principal" type="submit">Enregistrer la liste</button>
@@ -103,6 +119,7 @@ button:disabled { opacity: .45; cursor: not-allowed; }
     <div>
       <h2>Lecture</h2>
       <p id="situation" class="aide"></p>
+      <div class="compteur" id="compteur" hidden><b id="reste" role="timer"></b><span id="consigne"></span></div>
       <p id="alerte" class="alerte" hidden></p>
       <ul id="suivi"></ul>
     </div>
@@ -112,10 +129,19 @@ button:disabled { opacity: .45; cursor: not-allowed; }
   <section id="hors" aria-label="Offres hors des quatre domaines" hidden></section>
 </main>
 
+<dialog id="confirmation" aria-labelledby="titre-vider">
+  <h2 id="titre-vider">Vider la base ?</h2>
+  <p>Toutes les offres classées seront supprimées, y compris dans Kibana. La liste des pages est gardée : leurs annonces reviendront à la prochaine lecture.</p>
+  <form method="dialog" class="boutons">
+    <button value="non" autofocus>Garder les offres</button>
+    <button value="oui" class="danger">Vider la base</button>
+  </form>
+</dialog>
+
 <script>
 const $ = id => document.getElementById(id);
 const DOMAINES = { "Data": "data", "Développement": "dev", "Sécurité": "secu", "Cloud": "cloud", "Autre": "autre" };
-const TYPES = { recherche: "Recherche", liste: "Liste d'offres", entreprise: "Entreprise", offre: "Offre seule" };
+const TYPES = { recherche: "Recherche", liste: "Liste d'offres", entreprise: "Page", offre: "Offre seule" };
 const EXEMPLES = [
   "https://www.linkedin.com/jobs/search/?keywords=data%20engineer&location=Morocco",
   "https://www.linkedin.com/jobs/search/?keywords=cybersecurity&location=Morocco",
@@ -158,7 +184,7 @@ function remplir(e) {
   $("pages").value = e.pages.map(p => p.url).join("\n");
   $("intervalle").value = e.intervalle_minutes;
   $("maximum").value = e.max_offres;
-  $("descriptions").checked = e.lire_descriptions;
+  $("completer").checked = e.completer;
   modifie = false;
 }
 function afficherEtat(e) {
@@ -167,18 +193,64 @@ function afficherEtat(e) {
   $("marche").disabled = !e.pages.length;
   $("situation").textContent = !e.pages.length ? "Aucune page enregistrée."
     : !actif ? "À l'arrêt."
-    : e.en_cours ? "Lecture en cours."
-    : e.prochain ? `Prochaine lecture à ${heure(e.prochain)}.` : "Démarrage.";
+    : e.en_cours ? "Lecture en cours, 20 secondes entre deux requêtes."
+    : e.prochain ? "En attente de la prochaine lecture." : "Démarrage.";
+  if (e.a_completer && e.completer) $("situation").textContent += ` ${pluriel(e.a_completer, "offre")} à compléter.`;
+  const decalage = Date.now() / 1000 - e.maintenant;
+  const fin = e.bloque_jusqua ?? e.prochain;
+  echeance = fin ? { fin: fin + decalage, bloque: !!e.bloque_jusqua } : null;
+  compter();
   $("alerte").hidden = !e.message;
   $("alerte").textContent = e.message || "";
   $("suivi").replaceChildren(...e.pages.map(p => {
     const li = noeud("li");
-    const bilan = p.lecture ? "Lecture…" : p.lue_le ? `${pluriel(p.envoyees, "nouvelle")} sur ${p.trouvees}` : "Pas encore lue";
+    const bilan = p.lecture ? "Lecture…" : p.lue_le ? pluriel(p.envoyees, "nouvelle") : "Pas encore lue";
     li.append(lien(p.nom, p.url), noeud("span", bilan),
       noeud("small", TYPES[p.type] + (p.lue_le && !p.lecture ? `, lue à ${heure(p.lue_le)}` : "")));
+    if (p.lues) li.append(noeud("small", [p.posts && pluriel(p.posts, "post"), p.lues - p.posts && pluriel(p.lues - p.posts, "offre")]
+      .filter(Boolean).join(" et ") + ` parcourus : ${pluriel(p.annonces, "annonce")} de ${e.annee}`
+      + (p.hors_annee ? `, ${p.hors_annee} d'une autre année` : "") + "."));
     if (p.erreur) li.append(noeud("small", p.erreur, "alerte"));
     return li;
   }));
+}
+
+let echeance = null;
+function compter() {
+  const reste = echeance ? Math.ceil(echeance.fin - Date.now() / 1000) : 0;
+  $("compteur").hidden = reste <= 0;
+  if (reste <= 0) return;
+  const h = Math.floor(reste / 3600), deux = n => String(n).padStart(2, "0");
+  $("reste").textContent = (h ? h + ":" : "") + deux(Math.floor(reste % 3600 / 60)) + ":" + deux(reste % 60);
+  const a = heure(echeance.fin);
+  const consigne = !echeance.bloque ? `avant la prochaine lecture, à ${a}.`
+    : actif ? `LinkedIn bloque la lecture. Elle reprendra seule à ${a}.`
+    : `LinkedIn bloque la lecture. Relance possible à ${a} : si vous démarrez avant, elle attendra cette heure.`;
+  if ($("consigne").textContent !== consigne) $("consigne").textContent = consigne;
+}
+setInterval(compter, 1000);
+
+const jour = iso => new Date(iso).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+function estDepassee(o) {
+  if (!o.date_limite) return false;
+  const n = new Date();  // la date limite est incluse : dépassée à partir du lendemain
+  return new Date(o.date_limite).getTime() < Date.UTC(n.getFullYear(), n.getMonth(), n.getDate());
+}
+function informations(o) {
+  const dl = noeud("dl");
+  const ligne = (nom, valeur, toujours) => {
+    if (!valeur && !toujours) return;
+    dl.append(noeud("dt", nom), noeud("dd", valeur || "Non précisé", valeur ? "" : "absent"));
+  };
+  ligne("Date limite", o.date_limite && jour(o.date_limite), true);
+  ligne("Contrat", [o.type_contrat, o.duree].filter(Boolean).join(", "), true);
+  ligne("Lieu", [o.ville || o.lieu, o.mode_travail].filter(Boolean).join(", "), true);
+  ligne("Postes", o.nb_postes, true);
+  ligne("Expérience", o.experience);
+  ligne("Formation", o.formation);
+  ligne("Contact", o.contact);
+  ligne("Publiée le", o.date_publication && jour(o.date_publication));
+  return dl;
 }
 
 function casier(domaine, contenu) {
@@ -191,14 +263,28 @@ function casier(domaine, contenu) {
   const ul = noeud("ul");
   for (const o of contenu.offres) {
     const li = noeud("li", null, connues && !connues.has(o.id) ? "nouvelle" : "");
+    const depassee = estDepassee(o);
+    if (depassee || o.cloturee) {
+      li.classList.add("depassee");
+      li.append(noeud("strong", depassee ? "Date limite dépassée" : "Candidatures closes"));
+    }
     li.append(o.url ? lien(o.titre, o.url) : noeud("span", o.titre));
-    li.append(noeud("small", o.source === "fichier" ? "Fichier texte" : [o.entreprise, o.lieu].filter(Boolean).join(", ")));
+    li.append(noeud("small", o.source === "fichier" ? "Fichier texte" : o.entreprise || "LinkedIn"), informations(o));
     if (o.confiance != null) li.append(noeud("small", `Confiance du modèle : ${Math.round(o.confiance * 100)} %`));
     ul.append(li);
   }
   c.append(ul);
   return c;
 }
+$("vider").addEventListener("click", () => { $("confirmation").returnValue = ""; $("confirmation").showModal(); });
+$("confirmation").addEventListener("close", async () => {
+  if ($("confirmation").returnValue !== "oui") return;
+  try {
+    const { supprimees } = await appel("/api/offres", { method: "DELETE" });
+    retour(`Base vidée : ${pluriel(supprimees, "offre")} en moins.`);
+    await afficherOffres();
+  } catch (err) { retour(err.message, true); }
+});
 let derniereReponse = "";
 async function afficherOffres() {
   const offres = await appel("/api/offres");
@@ -216,7 +302,7 @@ async function enregistrer() {
     method: "PUT", headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       pages: $("pages").value.split("\n"), intervalle_minutes: +$("intervalle").value,
-      max_offres: +$("maximum").value, lire_descriptions: $("descriptions").checked,
+      max_offres: +$("maximum").value, completer: $("completer").checked,
     }),
   });
   remplir(e); afficherEtat(e);

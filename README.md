@@ -74,34 +74,50 @@ Limites à connaître :
 - L'entraînement utilise 1 600 offres **synthétiques** ([data/generer_entrainement.py](data/generer_entrainement.py)).
 - L'évaluation utilise 52 offres écrites à la main ([data/evaluation.tsv](data/evaluation.tsv)), absentes de l'entraînement.
   Avec si peu d'offres, l'écart entre les deux méthodes n'est pas significatif.
-- Aucun score n'a été mesuré sur de vraies offres LinkedIn étiquetées.
+- Aucun score n'a été mesuré sur de vraies offres LinkedIn étiquetées. À l'œil, des offres hors informatique (mécanique,
+  commerce) sont parfois classées à tort dans un des quatre domaines, surtout quand seul leur titre est connu.
 
 ### Niveau 3 : Elasticsearch et Kibana
 
 [kibana/setup.py](kibana/setup.py) crée l'index et le tableau de bord automatiquement : répartition par domaine, arrivées dans
-le temps, mots-clés, entreprises, comparaison des deux classifieurs et dernières offres.
+le temps, mots-clés, contrats, entreprises, comparaison des deux classifieurs et dernières offres.
 
 ### Niveau 4 : LinkedIn
 
 Dans http://localhost:8000, collez une adresse par ligne, enregistrez la liste, puis démarrez la lecture.
 
-| Type de page | Exemple |
-|---|---|
-| Recherche d'offres | `https://www.linkedin.com/jobs/search/?keywords=devops&location=Morocco` |
-| Liste publique | `https://ma.linkedin.com/jobs/data-engineer-jobs` |
-| Entreprise (ses offres) | `https://www.linkedin.com/company/mindera-world` |
-| Offre seule | `https://www.linkedin.com/jobs/view/4491297947` |
+| Type de page | Exemple | Ce qui est lu |
+|---|---|---|
+| Page d'entreprise ou d'école | `https://www.linkedin.com/company/bertrandt-ag` | Ses posts publics et toutes ses offres (300 au plus) |
+| Recherche d'offres | `https://www.linkedin.com/jobs/search/?keywords=devops&location=Morocco` | Les offres les plus récentes |
+| Liste publique | `https://ma.linkedin.com/jobs/data-engineer-jobs` | Les offres affichées |
 
-Les pages sont relues à intervalle régulier et seules les offres nouvelles partent dans Kafka. LinkedIn ne propose pas de
-flux public en continu : c'est donc une relecture périodique, pas un abonnement instantané.
+**Posts.** Sans connexion, LinkedIn ne montre que la dizaine de posts les plus récents d'une page. Chaque lecture ajoute les
+nouveaux. Seuls les posts qui ressemblent à un recrutement sont gardés (repérage par mots-clés).
+
+**Année.** Seules les annonces publiées en 2026 sont gardées. L'année se change dans `.env` (`ANNEE_PUBLICATION`).
+
+**Informations extraites** par [spark/extraction.py](spark/extraction.py) : date limite, ville, télétravail, type de contrat, durée,
+nombre de postes, expérience, formation et contact. Une information absente du texte est affichée « Non précisé ».
+Une annonce dont la date limite est passée, ou dont les candidatures sont closes, s'affiche sur fond rouge clair.
+Pour voir toutes ces informations sans LinkedIn, envoyez les exemples fictifs :
+
+```powershell
+docker compose run --rm producer /data/offres_detaillees.txt
+```
+
+**Lecture en deux temps.** La liste des offres ne donne que le titre, la ville et la date. Le détail, qui contient le contrat ou la
+date limite, demande une requête par offre : 10 offres au plus sont complétées à chaque lecture.
+
+**Blocages.** Quand LinkedIn refuse l'accès (code 429), la lecture se met en pause au moins 30 minutes, même après un redémarrage,
+et l'interface affiche le temps restant. Elle reprend ensuite là où elle s'était arrêtée.
+
+**Vider la base.** Le bouton supprime toutes les offres d'Elasticsearch, donc aussi de Kibana. Les pages suivies sont gardées et
+leurs annonces reviennent à la lecture suivante. La pause demandée par LinkedIn n'est pas annulée.
 
 **Conditions d'utilisation.** LinkedIn interdit l'accès automatisé sans son autorisation (voir
 https://www.linkedin.com/robots.txt). La lecture est donc arrêtée par défaut, à lancer à petite échelle et sous votre
-responsabilité. Le programme n'utilise aucun compte, attend 10 secondes entre deux requêtes et ne contourne aucun blocage.
-Si LinkedIn refuse l'accès, il s'arrête au moins 30 minutes, même après un redémarrage.
-
-Lire les descriptions améliore la classification, mais demande une requête par offre. Pendant les essais, LinkedIn a
-bloqué dès les premières descriptions : l'option est désactivée par défaut.
+responsabilité. Le programme n'utilise aucun compte, attend 20 secondes entre deux requêtes et ne contourne aucun blocage.
 
 ### Niveau 5 : vidéo
 
@@ -122,10 +138,11 @@ Lisez LinkedIn une fois avant de filmer : en cas de blocage, les offres déjà r
   dans Elasticsearch, donc un lot rejoué ne crée pas de doublon. Renvoyer le même fichier met à jour les mêmes offres.
 - **Sécurité.** Elasticsearch et Kibana n'ont pas de mot de passe. Les ports ne sont ouverts que sur cette machine.
 
-Tests du scraper, sans aucune requête vers LinkedIn :
+Tests du scraper et de l'extraction, sans aucune requête vers LinkedIn :
 
 ```powershell
 docker compose run --rm --no-deps linkedin python -m unittest -v
+docker compose run --rm --no-deps spark python3 -m unittest -v test_extraction
 ```
 
 ## Problèmes courants
@@ -133,6 +150,6 @@ docker compose run --rm --no-deps linkedin python -m unittest -v
 | Symptôme | Solution |
 |---|---|
 | `additional privileges requested` pendant la construction | Le terminal est dans `d:\…` en minuscule (cas de VS Code). Refaites `cd D:\…` avec une majuscule. |
-| « LinkedIn refuse l'accès (code 429) » | Attendez la fin de la pause, réduisez le nombre de pages, désactivez les descriptions. |
+| « LinkedIn refuse l'accès (code 429) » | Attendez la fin de la pause, réduisez le nombre de pages. Le compteur indique l'heure de reprise. |
 | Rien ne s'affiche juste après le démarrage de Spark | L'entraînement et le premier lot prennent environ une minute. |
 | Un port est déjà utilisé | Changez le premier numéro du port dans `docker-compose.yml`. |

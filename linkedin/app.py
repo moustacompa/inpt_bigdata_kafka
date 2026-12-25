@@ -17,7 +17,7 @@ class Config(BaseModel):
     pages: list[str] = Field(max_length=50)
     intervalle_minutes: int = Field(ge=5, le=1440)
     max_offres: int = Field(ge=1, le=50)
-    lire_descriptions: bool
+    completer: bool
 
 
 @app.get("/")
@@ -67,8 +67,8 @@ def arreter():
 def offres():
     """Dernières offres de chaque domaine et nombre total, lus dans Elasticsearch."""
     requete = {"size": 0, "aggs": {"domaines": {"terms": {"field": "domaine", "size": 10}, "aggs": {"dernieres": {"top_hits": {
-        "size": 12, "sort": [{"recu_le": "desc"}],
-        "_source": ["titre", "entreprise", "lieu", "url", "source", "confiance", "domaine_mots_cles"],
+        "size": 50, "sort": [{"recu_le": "desc"}],
+        "_source": {"excludes": ["texte", "mots_trouves", "page", "accord"]},
     }}}}}}
     try:
         r = requests.post(f"{os.environ['ES_URL']}/{os.environ['ES_INDEX']}/_search", json=requete, timeout=10)
@@ -77,3 +77,16 @@ def offres():
         raise HTTPException(503, "Elasticsearch ne répond pas. Vérifiez avec : docker compose ps") from None
     return {b["key"]: {"total": b["doc_count"], "offres": [{"id": h["_id"], **h["_source"]} for h in b["dernieres"]["hits"]["hits"]]}
             for b in r.json()["aggregations"]["domaines"]["buckets"]}
+
+
+@app.delete("/api/offres")
+def vider():
+    """Supprime toutes les offres d'Elasticsearch. La liste des pages et les réglages sont gardés."""
+    try:
+        r = requests.post(f"{os.environ['ES_URL']}/{os.environ['ES_INDEX']}/_delete_by_query",
+                          params={"conflicts": "proceed", "refresh": "true"}, json={"query": {"match_all": {}}}, timeout=60)
+        r.raise_for_status()
+    except requests.RequestException:
+        raise HTTPException(503, "La base n'a pas été vidée : Elasticsearch ne répond pas.") from None
+    scraper.oublier()
+    return {"supprimees": r.json()["deleted"]}

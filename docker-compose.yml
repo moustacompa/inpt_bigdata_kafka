@@ -125,6 +125,7 @@ services:
       KAFKA_TOPIC: ${KAFKA_TOPIC}
       ES_URL: http://elasticsearch:9200
       ES_INDEX: ${ES_INDEX}
+      ANNEE_PUBLICATION: ${ANNEE_PUBLICATION}
     ports: ["127.0.0.1:8000:8000"]
     volumes:
       - linkedin-state:/state

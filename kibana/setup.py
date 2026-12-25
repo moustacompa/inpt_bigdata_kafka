@@ -11,17 +11,21 @@ COULEURS = {"Data": "#257de0", "Développement": "#f47230", "Sécurité": "#00b8
 
 def creer_index():
     url = f"{os.environ['ES_URL']}/{INDEX}"
-    if requests.head(url, timeout=30).status_code == 200:
-        print(f"L'index {INDEX} existe déjà.")
-        return
     kw, texte = {"type": "keyword"}, {"type": "text"}
     champs = {nom: kw for nom in ("id", "source", "entreprise", "lieu", "url", "page", "domaine",
-                                  "domaine_mots_cles", "domaine_ml", "mots_trouves")}
+                                  "domaine_mots_cles", "domaine_ml", "mots_trouves", "ville", "mode_travail",
+                                  "type_contrat", "duree", "experience", "formation", "contact")}
     champs |= {
         "titre": {"type": "text", "fields": {"keyword": {"type": "keyword", "ignore_above": 256}}},
         "texte": texte, "confiance": {"type": "float"}, "accord": {"type": "boolean"},
         "recu_le": {"type": "date"}, "date_publication": {"type": "date", "ignore_malformed": True},
+        "date_limite": {"type": "date"}, "nb_postes": {"type": "integer"}, "cloturee": {"type": "boolean"},
     }
+    if requests.head(url, timeout=30).status_code == 200:
+        r = requests.put(f"{url}/_mapping", timeout=30, json={"properties": champs})
+        r.raise_for_status()
+        print(f"Index {INDEX} déjà présent, champs mis à jour.")
+        return
     r = requests.put(url, timeout=30, json={
         "settings": {"number_of_shards": 1, "number_of_replicas": 0, "refresh_interval": "2s"},
         "mappings": {"properties": champs},
@@ -31,7 +35,7 @@ def creer_index():
 
 
 LIBELLES = {"domaine": "Domaine", "domaine_mots_cles": "Mots-clés", "domaine_ml": "MLlib",
-            "mots_trouves": "Mot-clé", "entreprise": "Entreprise"}
+            "mots_trouves": "Mot-clé", "entreprise": "Entreprise", "type_contrat": "Contrat"}
 
 
 def terms(ident, champ, schema, taille=10):
@@ -75,6 +79,8 @@ def visualisations():
                  [COMPTE, terms("2", "mots_trouves", "segment", 15)]),
         "entreprises": ("Entreprises qui recrutent, par domaine", "horizontal_bar", barres("histogram", True),
                         [COMPTE, terms("2", "entreprise", "segment", 12), terms("3", "domaine", "group")]),
+        "contrats": ("Types de contrat", "horizontal_bar", barres("histogram", True),
+                     [COMPTE, terms("2", "type_contrat", "segment"), terms("3", "domaine", "group")]),
         "accord": ("Accord entre mots-clés et MLlib", "table", {
             "perPage": 10, "showPartialRows": False, "showMetricsAtAllLevels": False, "showTotal": False, "percentageCol": "",
         }, [COMPTE, terms("2", "domaine_mots_cles", "bucket"), terms("3", "domaine_ml", "bucket")]),
@@ -99,14 +105,15 @@ def objets():
 
     yield {"id": "offres-liste", "type": "search", "references": ref_source, "attributes": {
         "title": "Dernières offres", "description": "", "sort": [["recu_le", "desc"]],
-        "columns": ["titre", "entreprise", "lieu", "domaine", "domaine_mots_cles", "confiance", "source"],
+        "columns": ["titre", "entreprise", "domaine", "type_contrat", "ville", "mode_travail", "date_limite", "nb_postes", "source"],
         "kibanaSavedObjectMeta": {"searchSourceJSON": source},
     }}
 
     disposition = [  # id, type, x, y, largeur, hauteur
         ("total", "visualization", 0, 0, 10, 12), ("domaines", "visualization", 10, 0, 16, 12),
-        ("temps", "visualization", 26, 0, 22, 12), ("mots", "visualization", 0, 12, 16, 16),
-        ("entreprises", "visualization", 16, 12, 18, 16), ("accord", "visualization", 34, 12, 14, 16),
+        ("temps", "visualization", 26, 0, 22, 12), ("mots", "visualization", 0, 12, 11, 16),
+        ("contrats", "visualization", 11, 12, 12, 16), ("entreprises", "visualization", 23, 12, 13, 16),
+        ("accord", "visualization", 36, 12, 12, 16),
         ("liste", "search", 0, 28, 48, 18),
     ]
     panneaux = [{"panelIndex": i, "type": t, "panelRefName": f"panel_{i}", "embeddableConfig": {},
