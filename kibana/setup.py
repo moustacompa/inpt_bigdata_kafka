@@ -71,8 +71,10 @@ def barres(type_vis, horizontal, legende=True):
 
 
 def visualisations():
-    par_fenetre = {"id": "2", "enabled": True, "type": "date_histogram", "schema": "segment",
-                   "params": {"field": "fenetre_debut", "interval": "auto", "min_doc_count": 1, "customLabel": "Début de la fenêtre"}}
+    # Une barre par fenêtre calculée par Spark. Un axe de temps les regrouperait selon la période affichée.
+    par_fenetre = {"id": "2", "enabled": True, "type": "terms", "schema": "segment", "params": {
+        "field": "fenetre_debut", "size": 12, "order": "desc", "orderBy": "_key",
+        "customLabel": "Début de la fenêtre (la plus récente à gauche)"}}
     return {
         "total": ("Offres classées", "metric", {
             "type": "metric", "addTooltip": True, "addLegend": False,
@@ -85,7 +87,7 @@ def visualisations():
             "type": "pie", "addTooltip": True, "legendDisplay": "show", "legendPosition": "right", "isDonut": True,
             "labels": {"show": True, "values": True, "valuesFormat": "percent", "last_level": True, "truncate": 100},
         }, [COMPTE, terms("2", "domaine", "segment")]),
-        "fenetres": ("Offres par domaine, par fenêtre de 10 minutes (calcul Spark)", "histogram", barres("histogram", False),
+        "fenetres": ("Offres par domaine, 12 dernières fenêtres de 10 minutes (calcul Spark)", "histogram", barres("histogram", False),
                      [SOMME, par_fenetre, terms("3", "domaine", "group")]),
         "mots": ("Mots-clés les plus fréquents", "horizontal_bar", barres("histogram", True, legende=False),
                  [COMPTE, terms("2", "mots_trouves", "segment", 15)]),
@@ -108,7 +110,9 @@ def objets():
            "attributes": {"title": INDEX, "name": "Offres classées", "timeFieldName": "recu_le"}}
 
     yield {"id": INDEX_FENETRES, "type": "index-pattern", "references": [],
-           "attributes": {"title": INDEX_FENETRES, "name": "Offres par fenêtre", "timeFieldName": "fenetre_debut"}}
+           # Pas de champ de temps : les dernières fenêtres restent visibles quelle que soit la période choisie.
+           "attributes": {"title": INDEX_FENETRES, "name": "Offres par fenêtre", "fieldFormatMap": json.dumps(
+               {"fenetre_debut": {"id": "date", "params": {"pattern": "DD/MM HH:mm"}}})}}
 
     for ident, (titre, type_vis, params, aggs) in visualisations().items():
         yield {"id": f"offres-{ident}", "type": "visualization", "references": [
