@@ -119,11 +119,11 @@ def _ville(t, original, lieu):
         morceaux = [m.strip() for m in lieu.split(",")]
         if len(morceaux) > 1 or _simplifier(lieu) not in PAYS:
             ville = re.sub(r"^(?:Greater|Région de|Préfecture de)\s+", "", morceaux[0])
-            return VILLES.get(_simplifier(ville), ville)
+            return [VILLES.get(_simplifier(ville), ville)]
     trouvees = dict.fromkeys(VILLES[m[1]] for m in _VILLES.finditer(t))
     if re.search(r"\bSal[ée]\b(?<=é)", original or ""):  # l'accent distingue Salé de l'anglais « sale »
         trouvees["Salé"] = None
-    return ", ".join(list(trouvees)[:4]) or None
+    return list(trouvees)[:4] or None
 
 
 def _mode(t):

@@ -117,6 +117,9 @@ class Scraper:
             except Bloque as e:
                 etat["erreur"] = str(e)
                 raise
+            except Arret:
+                etat["erreur"] = "Lecture arrêtée avant la fin de la page"
+                raise
             except (LookupError, OSError) as e:  # OSError couvre les erreurs de requests
                 etat["erreur"] = str(e)
                 log.warning("%s : %s", url, e)
@@ -180,7 +183,7 @@ class Scraper:
             if ident not in self.a_completer:
                 continue  # base vidée pendant la requête
             detail.pop("date_publication", None)  # la liste donne la date exacte, le détail une approximation
-            self._envoyer(offre | detail)
+            self._envoyer(offre | detail | {"mise_a_jour": True})
             with self._verrou:
                 self.a_completer.pop(ident, None)
                 self._ecrire("a_completer.json", self.a_completer)

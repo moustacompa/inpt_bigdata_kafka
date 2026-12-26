@@ -11,10 +11,9 @@ ADD --chmod=644 ${MVN}/org/apache/commons/commons-pool2/2.11.1/commons-pool2-2.1
 ADD --chmod=644 ${MVN}/org/elasticsearch/elasticsearch-spark-30_2.12/8.17.4/elasticsearch-spark-30_2.12-8.17.4.jar /opt/spark/jars/
 
 WORKDIR /app
-COPY *.py log4j2.properties ./
-RUN mkdir -p /checkpoints /models && chown -R spark:spark /checkpoints /models /app
+COPY *.py *.sh log4j2.properties ./
+RUN mkdir -p /checkpoints && chown -R spark:spark /checkpoints /app
 USER spark
-ENV PYTHONUNBUFFERED=1 PYTHONIOENCODING=utf-8 LANG=C.UTF-8
-CMD ["/opt/spark/bin/spark-submit", "--master", "local[2]", "--driver-memory", "1g", \
-     "--conf", "spark.driver.extraJavaOptions=-Dlog4j2.configurationFile=file:/app/log4j2.properties -Dfile.encoding=UTF-8", \
-     "--conf", "spark.sql.shuffle.partitions=4", "stream.py"]
+ENV PYTHONUNBUFFERED=1 PYTHONIOENCODING=utf-8 LANG=C.UTF-8 SPARK_DAEMON_MEMORY=256m \
+    SPARK_DAEMON_JAVA_OPTS=-Dlog4j2.configurationFile=file:/app/log4j2.properties
+CMD ["bash", "master.sh"]

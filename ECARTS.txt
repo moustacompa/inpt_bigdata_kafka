@@ -1,0 +1,95 @@
+REVUE DU PROJET PAR RAPPORT À L'ÉNONCÉ (énoncé_projet.txt)
+Date de la revue : 25 décembre 2026
+
+
+1. VÉRIFICATION POINT PAR POINT
+
+Sujet
+  [OK]       Classer les offres en Data, Développement, Sécurité ou Cloud
+             -> voir écart E3 : deux classes ont été ajoutées
+  [OK]       Intégration Kafka et Spark Streaming
+
+Niveau 1
+  [OK]       Le producteur lit un fichier texte ligne par ligne          producer/producer.py
+  [OK]       Il envoie chaque ligne dans un topic Kafka                  topic offres-emploi
+  [OK]       Kafka stocke les messages dans un topic
+  [OK]       Spark Structured Streaming lit Kafka en temps réel          spark/stream.py
+  [OK]       Modèle simple basé sur les mots-clés                        spark/classification.py
+  [OK]       Affichage du résultat                                       console de spark-master
+
+Niveau 2
+  [OK]       Classification avec Spark MLlib                             spark/train.py
+             -> voir écart E4 : données d'entraînement synthétiques
+
+Niveau 3
+  [OK]       Visualisations avec Elasticsearch et Kibana                 kibana/setup.py
+
+Niveau 4
+  [PARTIEL]  Lire en temps réel d'un réseau social                       linkedin/
+             -> voir écart E2
+
+Niveau 5
+  [À FAIRE]  Enregistrer une capsule vidéo et la déposer sur Moodle
+             -> voir écart E1
+
+
+2. ÉCARTS : CE QUI MANQUE OU DIFFÈRE DE L'ÉNONCÉ
+
+E1. Vidéo non réalisée (niveau 5)                                        BLOQUANT POUR LE RENDU
+    La capsule doit être enregistrée et déposée sur Moodle par l'étudiant.
+    Un déroulé est proposé dans le README, section « Niveau 5 ».
+
+E2. LinkedIn n'est pas lu en temps réel strict (niveau 4)                IMPORTANT
+    - LinkedIn n'offre pas de flux public : les pages sont relues à intervalle
+      régulier (5 minutes au minimum, 10 par défaut). À partir de Kafka, le
+      traitement est bien continu.
+    - Sans connexion, seule la dizaine de posts les plus récents d'une page
+      est visible. Les posts plus anciens ne peuvent pas être lus.
+    - LinkedIn bloque après quelques requêtes (codes 429 et 999). La lecture
+      s'arrête alors au moins 30 minutes.
+    - LinkedIn interdit la lecture automatisée sans autorisation. À signaler
+      à l'enseignant.
+    Correction possible : ajouter une source avec une API officielle.
+
+E3. Six classes au lieu de quatre                                        CHOIX ASSUMÉ
+    « Autre IT » et « Non IT » ont été ajoutées volontairement. Sans elles,
+    une offre de mécanicien serait rangée de force dans Data ou Cloud.
+
+E4. Modèle MLlib entraîné sur des offres synthétiques (niveau 2)         IMPORTANT
+    L'énoncé n'impose pas de jeu de données. Les 4 000 offres d'entraînement
+    sont générées par un script, et l'évaluation porte sur 99 offres
+    seulement (68 écrites à la main, 31 titres LinkedIn). Les scores ne
+    garantissent pas la même qualité sur d'autres offres.
+    Correction possible : étiqueter de vraies offres et réentraîner.
+
+
+3. AJOUTS PAR RAPPORT À L'ÉNONCÉ
+
+A1. Tri IT / non IT
+A2. Agrégation par fenêtre de 10 minutes avec watermark
+A3. Cluster Spark de deux conteneurs
+A4. Topic Kafka séparé pour les messages illisibles
+A5. Extraction de la date limite, de la ville, du contrat, du télétravail
+    et du nombre de postes
+A6. Interface web : pages LinkedIn, filtres, tri, vidage de la base
+A7. Déploiement complet avec Docker Compose
+
+
+4. LIMITES TECHNIQUES DES AJOUTS
+
+T1. Le cluster Spark compte un seul worker, et le conteneur du master
+    héberge aussi le driver (deux conteneurs au total, comme demandé).
+T2. Kafka n'a qu'un broker : les messages ne sont pas répliqués.
+T3. Les checkpoints sont sur un volume Docker partagé et non sur HDFS.
+T4. Elasticsearch et Kibana n'ont pas de mot de passe (accès local seulement).
+T5. Les noms de villes sont reconnus dans le texte à partir d'une liste
+    (Maroc et grandes villes) ; ailleurs, la ville reste « Non précisé ».
+T6. Les compteurs par fenêtre repartent du total en cours si la base est
+    vidée au milieu d'une fenêtre, car Spark garde son propre état.
+
+
+5. À FAIRE AVANT LE RENDU
+
+[ ] Enregistrer la vidéo et la déposer sur Moodle (E1)
+[ ] Faire un essai de lecture LinkedIn la veille, en cas de blocage (E2)
+[ ] Désactiver la mise en veille du PC pendant l'enregistrement

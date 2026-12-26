@@ -47,11 +47,11 @@ class Extraction(unittest.TestCase):
 
     def test_lieu(self):
         self.verifier("ville", {
-            "Poste basé à #Casablanca ou Rabat": "Casablanca, Rabat", "Basé à Salé": "Salé", "Flash sale today": None,
+            "Poste basé à #Casablanca ou Rabat": ["Casablanca", "Rabat"], "Basé à Salé": ["Salé"], "Flash sale today": None,
         })
-        self.assertEqual(x("Bureaux à Paris", "ville", lieu="Casablanca, Casablanca-Settat, Maroc"), "Casablanca")
+        self.assertEqual(x("Bureaux à Paris", "ville", lieu="Casablanca, Casablanca-Settat, Maroc"), ["Casablanca"])
         self.assertIsNone(x("", "ville", lieu="Maroc"))
-        self.assertEqual(x("", "ville", lieu="Bordeaux"), "Bordeaux")
+        self.assertEqual(x("", "ville", lieu="Bordeaux"), ["Bordeaux"])
         self.verifier("mode_travail", {
             "Télétravail possible": "Télétravail", "Remote or hybrid work": "Hybride", "100% présentiel": "Sur site",
             "Remote sensing engineer": None, "Équipe dynamique": None,

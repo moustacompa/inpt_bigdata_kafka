@@ -6,13 +6,14 @@ import sys
 import requests
 
 INDEX = os.environ["ES_INDEX"]
-COULEURS = {"Data": "#257de0", "Développement": "#f47230", "Sécurité": "#00b894", "Cloud": "#f2a600", "Autre": "#8a8f98"}
+INDEX_FENETRES = os.environ["ES_INDEX_FENETRES"]
+COULEURS = {"Data": "#257de0", "Développement": "#f47230", "Sécurité": "#00b894", "Cloud": "#f2a600", 
+            "Autre IT": "#ee7fac", "Non IT": "#8a8f98", "IT": "#257de0"}
 
 
 def creer_index():
-    url = f"{os.environ['ES_URL']}/{INDEX}"
     kw, texte = {"type": "keyword"}, {"type": "text"}
-    champs = {nom: kw for nom in ("id", "source", "entreprise", "lieu", "url", "page", "domaine",
+    champs = {nom: kw for nom in ("id", "source", "entreprise", "lieu", "url", "page", "domaine", "categorie",
                                   "domaine_mots_cles", "domaine_ml", "mots_trouves", "ville", "mode_travail",
                                   "type_contrat", "duree", "experience", "formation", "contact")}
     champs |= {
@@ -21,20 +22,27 @@ def creer_index():
         "recu_le": {"type": "date"}, "date_publication": {"type": "date", "ignore_malformed": True},
         "date_limite": {"type": "date"}, "nb_postes": {"type": "integer"}, "cloturee": {"type": "boolean"},
     }
+    _creer(INDEX, champs)
+    _creer(INDEX_FENETRES, {"id": kw, "domaine": kw, "categorie": kw, "offres": {"type": "integer"},
+                            "fenetre_debut": {"type": "date"}, "fenetre_fin": {"type": "date"}})
+
+
+def _creer(index, champs):
+    url = f"{os.environ['ES_URL']}/{index}"
     if requests.head(url, timeout=30).status_code == 200:
         r = requests.put(f"{url}/_mapping", timeout=30, json={"properties": champs})
         r.raise_for_status()
-        print(f"Index {INDEX} déjà présent, champs mis à jour.")
+        print(f"Index {index} déjà présent, champs mis à jour.")
         return
     r = requests.put(url, timeout=30, json={
         "settings": {"number_of_shards": 1, "number_of_replicas": 0, "refresh_interval": "2s"},
         "mappings": {"properties": champs},
     })
     r.raise_for_status()
-    print(f"Index {INDEX} créé.")
+    print(f"Index {index} créé.")
 
 
-LIBELLES = {"domaine": "Domaine", "domaine_mots_cles": "Mots-clés", "domaine_ml": "MLlib",
+LIBELLES = {"domaine": "Domaine", "categorie": "Catégorie", "domaine_mots_cles": "Mots-clés", "domaine_ml": "MLlib",
             "mots_trouves": "Mot-clé", "entreprise": "Entreprise", "type_contrat": "Contrat"}
 
 
@@ -44,6 +52,8 @@ def terms(ident, champ, schema, taille=10):
 
 
 COMPTE = {"id": "1", "enabled": True, "type": "count", "schema": "metric", "params": {"customLabel": "Offres"}}
+
+SOMME = {"id": "1", "enabled": True, "type": "sum", "schema": "metric", "params": {"field": "offres", "customLabel": "Offres"}}
 
 
 def barres(type_vis, horizontal, legende=True):
@@ -61,20 +71,22 @@ def barres(type_vis, horizontal, legende=True):
 
 
 def visualisations():
-    par_date = {"id": "2", "enabled": True, "type": "date_histogram", "schema": "segment",
-                "params": {"field": "recu_le", "interval": "auto", "min_doc_count": 1, "customLabel": "Reçues le"}}
+    par_fenetre = {"id": "2", "enabled": True, "type": "date_histogram", "schema": "segment",
+                   "params": {"field": "fenetre_debut", "interval": "auto", "min_doc_count": 1, "customLabel": "Début de la fenêtre"}}
     return {
         "total": ("Offres classées", "metric", {
             "type": "metric", "addTooltip": True, "addLegend": False,
             "metric": {"metricColorMode": "None", "colorSchema": "Green to Red", "colorsRange": [{"from": 0, "to": 1000000}],
                        "labels": {"show": True}, "style": {"fontSize": 48, "bgColor": False, "labelColor": False, "subText": ""}},
         }, [COMPTE]),
+        "categories": ("IT et non IT", "histogram", barres("histogram", False, legende=False),
+                       [COMPTE, terms("2", "categorie", "segment"), terms("3", "domaine", "group")]),
         "domaines": ("Répartition par domaine", "pie", {
             "type": "pie", "addTooltip": True, "legendDisplay": "show", "legendPosition": "right", "isDonut": True,
             "labels": {"show": True, "values": True, "valuesFormat": "percent", "last_level": True, "truncate": 100},
         }, [COMPTE, terms("2", "domaine", "segment")]),
-        "temps": ("Arrivée des offres dans le temps", "histogram", barres("histogram", False),
-                  [COMPTE, par_date, terms("3", "domaine", "group")]),
+        "fenetres": ("Offres par domaine, par fenêtre de 10 minutes (calcul Spark)", "histogram", barres("histogram", False),
+                     [SOMME, par_fenetre, terms("3", "domaine", "group")]),
         "mots": ("Mots-clés les plus fréquents", "horizontal_bar", barres("histogram", True, legende=False),
                  [COMPTE, terms("2", "mots_trouves", "segment", 15)]),
         "entreprises": ("Entreprises qui recrutent, par domaine", "horizontal_bar", barres("histogram", True),
@@ -95,8 +107,12 @@ def objets():
     yield {"id": INDEX, "type": "index-pattern", "references": [],
            "attributes": {"title": INDEX, "name": "Offres classées", "timeFieldName": "recu_le"}}
 
+    yield {"id": INDEX_FENETRES, "type": "index-pattern", "references": [],
+           "attributes": {"title": INDEX_FENETRES, "name": "Offres par fenêtre", "timeFieldName": "fenetre_debut"}}
+
     for ident, (titre, type_vis, params, aggs) in visualisations().items():
-        yield {"id": f"offres-{ident}", "type": "visualization", "references": ref_source, "attributes": {
+        yield {"id": f"offres-{ident}", "type": "visualization", "references": [
+            {**ref_source[0], "id": INDEX_FENETRES if ident == "fenetres" else INDEX}], "attributes": {
             "title": titre, "description": "", "version": 1,
             "visState": json.dumps({"title": titre, "type": type_vis, "aggs": aggs, "params": params}),
             "uiStateJSON": json.dumps({"vis": {"colors": COULEURS}}),
@@ -105,13 +121,13 @@ def objets():
 
     yield {"id": "offres-liste", "type": "search", "references": ref_source, "attributes": {
         "title": "Dernières offres", "description": "", "sort": [["recu_le", "desc"]],
-        "columns": ["titre", "entreprise", "domaine", "type_contrat", "ville", "mode_travail", "date_limite", "nb_postes", "source"],
+        "columns": ["titre", "entreprise", "categorie", "domaine", "type_contrat", "ville", "mode_travail", "date_limite", "nb_postes", "source"],
         "kibanaSavedObjectMeta": {"searchSourceJSON": source},
     }}
 
     disposition = [  # id, type, x, y, largeur, hauteur
-        ("total", "visualization", 0, 0, 10, 12), ("domaines", "visualization", 10, 0, 16, 12),
-        ("temps", "visualization", 26, 0, 22, 12), ("mots", "visualization", 0, 12, 11, 16),
+        ("total", "visualization", 0, 0, 7, 12), ("categories", "visualization", 7, 0, 9, 12),
+        ("domaines", "visualization", 16, 0, 13, 12), ("fenetres", "visualization", 29, 0, 19, 12), ("mots", "visualization", 0, 12, 11, 16),
         ("contrats", "visualization", 11, 12, 12, 16), ("entreprises", "visualization", 23, 12, 13, 16),
         ("accord", "visualization", 36, 12, 12, 16),
         ("liste", "search", 0, 28, 48, 18),

@@ -10,14 +10,14 @@
   color-scheme: light;
   --fond: #e9edf2; --plan: #ffffff; --encre: #16202e; --encre-2: #536074; --trait: #c3ccd8;
   --action: #16202e; --sur-action: #ffffff; --erreur: #b3261e; --ok: #1b6e3c;
-  --data: #257de0; --dev: #f47230; --secu: #00b894; --cloud: #f2a600; --autre: #8a8f98; --depassee: #fde8e6;
+  --data: #257de0; --dev: #f47230; --secu: #00b894; --cloud: #f2a600; --autre: #8a8f98; --autre-it: #ee7fac; --depassee: #fde8e6;
 }
 @media (prefers-color-scheme: dark) {
   :root {
     color-scheme: dark;
     --fond: #18202b; --plan: #222c39; --encre: #e8edf4; --encre-2: #a3b0c2; --trait: #3c495a;
     --action: #e8edf4; --sur-action: #18202b; --erreur: #ff9d94; --ok: #7ed6a0;
-    --data: #338ced; --dev: #e76624; --secu: #00a888; --cloud: #d28e05; --autre: #8a8f98; --depassee: #46292d;
+    --data: #338ced; --dev: #e76624; --secu: #00a888; --cloud: #d28e05; --autre: #8a8f98; --autre-it: #e24d8b; --depassee: #46292d;
   }
 }
 * { box-sizing: border-box; }
@@ -36,7 +36,7 @@ a { color: inherit; text-underline-offset: 3px; }
 label, .aide { display: block; }
 label { font-weight: 600; }
 .aide { color: var(--encre-2); font-size: 14px; max-width: 70ch; }
-textarea, input[type=number] { font: inherit; color: inherit; background: var(--fond); border: 1px solid var(--trait); border-radius: 4px; }
+textarea, input[type=number], select { font: inherit; color: inherit; background: var(--fond); border: 1px solid var(--trait); border-radius: 4px; }
 textarea { width: 100%; min-height: 158px; margin-top: 10px; padding: 10px 12px; font-size: 15px; line-height: 1.6; resize: vertical; white-space: pre; overflow-x: auto; }
 textarea[aria-invalid=true] { border-color: var(--erreur); }
 input[type=number] { width: 84px; padding: 6px 8px; }
@@ -64,8 +64,13 @@ dialog p { margin: 10px 0 20px; }
 #suivi a { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #suivi small { grid-column: 1 / -1; font-size: 14px; color: var(--encre-2); overflow-wrap: anywhere; }
 
+.filtres { margin-top: 32px; display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: end; }
+.filtres label { font-size: 14px; font-weight: 400; color: var(--encre-2); }
+.filtres select { display: block; margin-top: 3px; padding: 7px 8px; font-size: 16px; color: var(--encre); background: var(--plan); max-width: 210px; }
+.filtres .case { display: flex; gap: 8px; align-items: center; min-height: 38px; font-size: 16px; color: var(--encre); }
+#bilan { margin-top: 12px; min-height: 24px; color: var(--encre-2); }
 /* Les casiers de tri : une colonne par domaine */
-.casiers { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin-top: 32px; align-items: start; }
+.casiers { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin-top: 12px; align-items: start; }
 .casier { --teinte: var(--autre); }
 .casier header { background: var(--plan); border-top: 10px solid var(--teinte); padding: 12px 16px; display: flex; justify-content: space-between; align-items: baseline; }
 .casier header b { font-size: 34px; line-height: 1; font-weight: 600; font-variant-numeric: tabular-nums; }
@@ -81,7 +86,7 @@ dialog p { margin: 10px 0 20px; }
 .casier .vide { padding: 14px 16px; color: var(--encre-2); }
 .casier li.nouvelle { animation: depot .5s ease-out; }
 @keyframes depot { from { transform: translateY(-14px); opacity: 0; } }
-#hors { margin-top: 28px; }
+#hors { margin-top: 28px; display: grid; gap: 28px; }
 #hors .casier ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 0 3px; }
 @media (prefers-reduced-motion: reduce) { .casier li.nouvelle { animation: none; } }
 @media (max-width: 1000px) { .reglages { grid-template-columns: minmax(0, 1fr); } .casiers { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
@@ -125,6 +130,18 @@ dialog p { margin: 10px 0 20px; }
     </div>
   </section>
 
+  <form class="filtres" id="filtres" aria-label="Filtrer et trier les offres">
+    <label>Catégorie <select name="categorie"><option value="">IT et non IT</option><option value="IT">IT</option><option value="Non IT">Non IT</option></select></label>
+    <label>Ville <select name="ville"></select></label>
+    <label>Contrat <select name="contrat"></select></label>
+    <label>Télétravail <select name="mode"></select></label>
+    <label>Date limite <select name="echeance"><option value="">Toutes</option><option value="7">D'ici 7 jours</option><option value="30">D'ici 30 jours</option><option value="_absent">Non précisée</option></select></label>
+    <label>Trier par <select name="tri"><option value="recentes">Arrivée récente</option><option value="date_limite">Date limite, croissante</option><option value="date_limite_desc">Date limite, décroissante</option><option value="ville">Ville, de A à Z</option><option value="contrat">Contrat</option><option value="mode">Télétravail d'abord</option></select></label>
+    <label class="case"><input type="checkbox" name="masquer_depassees" value="true"> Masquer les offres dépassées</label>
+    <button type="reset" id="effacer" hidden>Effacer les filtres</button>
+  </form>
+  <p id="bilan" role="status"></p>
+
   <section class="casiers" id="casiers" aria-label="Offres classées par domaine"></section>
   <section id="hors" aria-label="Offres hors des quatre domaines" hidden></section>
 </main>
@@ -140,7 +157,8 @@ dialog p { margin: 10px 0 20px; }
 
 <script>
 const $ = id => document.getElementById(id);
-const DOMAINES = { "Data": "data", "Développement": "dev", "Sécurité": "secu", "Cloud": "cloud", "Autre": "autre" };
+const DOMAINES = { "Data": "data", "Développement": "dev", "Sécurité": "secu", "Cloud": "cloud", "Autre IT": "autre-it", "Non IT": "autre" };
+const HORS = { "Autre IT": "IT, hors des quatre domaines", "Non IT": "Non IT" };
 const TYPES = { recherche: "Recherche", liste: "Liste d'offres", entreprise: "Page", offre: "Offre seule" };
 const EXEMPLES = [
   "https://www.linkedin.com/jobs/search/?keywords=data%20engineer&location=Morocco",
@@ -244,7 +262,7 @@ function informations(o) {
   };
   ligne("Date limite", o.date_limite && jour(o.date_limite), true);
   ligne("Contrat", [o.type_contrat, o.duree].filter(Boolean).join(", "), true);
-  ligne("Lieu", [o.ville || o.lieu, o.mode_travail].filter(Boolean).join(", "), true);
+  ligne("Lieu", [[o.ville ?? o.lieu].flat().join(", "), o.mode_travail].filter(Boolean).join(", "), true);
   ligne("Postes", o.nb_postes, true);
   ligne("Expérience", o.experience);
   ligne("Formation", o.formation);
@@ -257,9 +275,9 @@ function casier(domaine, contenu) {
   const c = noeud("div", null, "casier");
   c.style.setProperty("--teinte", `var(--${DOMAINES[domaine]})`);
   const tete = noeud("header");
-  tete.append(noeud("h2", domaine === "Autre" ? "Hors des quatre domaines" : domaine), noeud("b", contenu?.total ?? 0));
+  tete.append(noeud("h2", HORS[domaine] ?? domaine), noeud("b", contenu?.total ?? 0));
   c.append(tete);
-  if (!contenu) { c.append(noeud("p", "Aucune offre pour l'instant.", "vide")); return c; }
+  if (!contenu) { c.append(noeud("p", filtresActifs() ? "Aucune offre avec ces filtres." : "Aucune offre pour l'instant.", "vide")); return c; }
   const ul = noeud("ul");
   for (const o of contenu.offres) {
     const li = noeud("li", null, connues && !connues.has(o.id) ? "nouvelle" : "");
@@ -273,6 +291,7 @@ function casier(domaine, contenu) {
     if (o.confiance != null) li.append(noeud("small", `Confiance du modèle : ${Math.round(o.confiance * 100)} %`));
     ul.append(li);
   }
+  if (contenu.total > contenu.offres.length) ul.append(noeud("li", `Les ${contenu.offres.length} premières sont affichées. Filtrez pour voir les autres.`));
   c.append(ul);
   return c;
 }
@@ -285,15 +304,45 @@ $("confirmation").addEventListener("close", async () => {
     await afficherOffres();
   } catch (err) { retour(err.message, true); }
 });
+const parametres = () => new URLSearchParams([...new FormData($("filtres"))].filter(([, v]) => v));
+const filtresActifs = () => [...parametres().keys()].some(c => c !== "tri");
+function proposer(nom, tous, valeurs) {
+  const liste = $("filtres").elements[nom], choisi = liste.value;
+  if (choisi && choisi !== "_absent" && !valeurs.includes(choisi)) valeurs = [...valeurs, choisi];
+  const options = [["", tous], ...valeurs.map(v => [v, v]), ["_absent", "Non précisé"]];
+  if (JSON.stringify(options) === liste.dataset.options) return;  // ne pas refermer une liste ouverte
+  liste.dataset.options = JSON.stringify(options);
+  liste.replaceChildren(...options.map(([v, t]) => new Option(t, v)));
+  liste.value = choisi;
+}
+const filtrer = () => afficherOffres().catch(err => { $("bilan").textContent = err.message; });
+$("filtres").addEventListener("change", filtrer);
+$("filtres").addEventListener("reset", () => setTimeout(filtrer));  // après la remise à zéro des champs
+$("filtres").addEventListener("submit", ev => ev.preventDefault());
+let dernierFiltre = "";
 let derniereReponse = "";
 async function afficherOffres() {
-  const offres = await appel("/api/offres");
-  const brut = JSON.stringify(offres);
+  const n = new Date(), demande = parametres();
+  demande.set("aujourdhui", [n.getFullYear(), String(n.getMonth() + 1).padStart(2, "0"), String(n.getDate()).padStart(2, "0")].join("-"));
+  const reponse = await appel("/api/offres?" + demande);
+  demande.delete("aujourdhui");
+  if (demande.toString() !== parametres().toString()) return;  // filtre changé entre-temps : une autre réponse arrive
+  const brut = JSON.stringify([demande.toString(), reponse]);
   if (brut === derniereReponse) return;  // évite de déplacer le focus pour rien
   derniereReponse = brut;
-  $("casiers").replaceChildren(...Object.keys(DOMAINES).filter(d => d !== "Autre").map(d => casier(d, offres[d])));
-  $("hors").hidden = !offres["Autre"];
-  $("hors").replaceChildren(...(offres["Autre"] ? [casier("Autre", offres["Autre"])] : []));
+  const offres = reponse.domaines;
+  proposer("ville", "Toutes", reponse.choix.villes);
+  proposer("contrat", "Tous", reponse.choix.contrats);
+  proposer("mode", "Tous", reponse.choix.modes);
+  $("effacer").hidden = !filtresActifs() && $("filtres").elements.tri.value === "recentes";
+  $("bilan").textContent = filtresActifs() ? `${pluriel(reponse.retenues, "offre")} sur ${reponse.total}.` : `${pluriel(reponse.total, "offre")}.`;
+  const memeFiltre = demande.toString() === dernierFiltre;
+  dernierFiltre = demande.toString();
+  if (!memeFiltre) connues = null;  // changer de filtre ne rend pas les offres « nouvelles »
+  $("casiers").replaceChildren(...Object.keys(DOMAINES).filter(d => !HORS[d]).map(d => casier(d, offres[d])));
+  const hors = Object.keys(HORS).filter(d => offres[d]);
+  $("hors").hidden = !hors.length;
+  $("hors").replaceChildren(...hors.map(d => casier(d, offres[d])));
   connues = new Set(Object.values(offres).flatMap(c => c.offres.map(o => o.id)));
 }
 

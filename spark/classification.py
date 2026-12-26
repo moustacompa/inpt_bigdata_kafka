@@ -4,7 +4,9 @@ from functools import reduce
 from pyspark.sql import functions as F
 
 DOMAINES = ["Data", "Développement", "Sécurité", "Cloud"]
-AUTRE = "Autre"
+AUTRE_IT = "Autre IT"  # offre informatique hors des quatre domaines
+NON_IT = "Non IT"
+CLASSES = DOMAINES + [AUTRE_IT, NON_IT]
 
 # Écrits sous forme normalisée : minuscules, sans accents, tirets remplacés par des espaces.
 MOTS_CLES = {
@@ -37,6 +39,13 @@ MOTS_CLES = {
     ],
 }
 
+# Vocabulaire informatique général, consulté seulement si aucun des quatre domaines n'est reconnu.
+MOTS_IT = [
+    "informatique", "informaticien", "informaticienne", "it support", "it manager", "it project", "software", "logiciel", "logiciels", "programmation", "helpdesk", "erp",
+    "sap", "odoo", "itil", "projet si", "systeme d information", "systemes d information", "support technique", "testeur", "qa",
+    "product owner", "scrum master", "cisco", "reseaux", "softwareentwickler", "web", "digital", "numerique", "linux", "sql", "python",
+]
+
 _ACCENTS = "àâäáãçéèêëíîïìñóôöòõúûüùÿ"
 _SANS = "aaaaaceeeeiiiinooooouuuuy"
 
@@ -58,7 +67,8 @@ def classer_par_mots_cles(df, texte="texte_norm", titre="titre_norm"):
     """Ajoute `domaine_mots_cles` et `mots_trouves`.
 
     Un mot trouvé vaut 1 point pour son domaine, 4 s'il est dans le titre.
-    À égalité, l'ordre de DOMAINES décide. Aucun mot trouvé : « Autre ».
+    À égalité, l'ordre de DOMAINES décide. Aucun mot trouvé : « Autre IT » si le texte
+    contient du vocabulaire informatique général, sinon « Non IT ».
     """
     scores = {}
     trouves = []
@@ -74,7 +84,8 @@ def classer_par_mots_cles(df, texte="texte_norm", titre="titre_norm"):
     for i, domaine in enumerate(DOMAINES):
         df = df.withColumn(f"_s{i}", scores[domaine])
     maximum = F.greatest(*[F.col(f"_s{i}") for i in range(len(DOMAINES))])
-    choix = F.when(maximum == 0, F.lit(AUTRE))
+    general = reduce(lambda a, b: a | b, [_contient(F.col(texte), mot) for mot in MOTS_IT])
+    choix = F.when((maximum == 0) & general, F.lit(AUTRE_IT)).when(maximum == 0, F.lit(NON_IT))
     for i, domaine in enumerate(DOMAINES):
         choix = choix.when(F.col(f"_s{i}") == maximum, F.lit(domaine))
     return (
